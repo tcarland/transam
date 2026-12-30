@@ -85,9 +85,14 @@ Decoder::decode ( const TransFile & infile, TransFile & outfile )
     for ( sIter = lines.begin(); sIter != lines.end(); ++sIter )
         std::cout << " '" << *sIter << std::endl;
 
+    int status = cmdbuf.close();
+    if ( status != 0 ) {
+        _errstr = "Decoder::decode() decoder command exited with non-zero status";
+        return false;
+    }
+
     if ( ! this->notags() )
         outfile.setTags(infile.getTags());
-    cmdbuf.close();
 
     return true;
 }
@@ -101,7 +106,7 @@ Decoder::decodePath ( TransFileList & wavs, const std::string & path,
     TransFileList  files;
     TransFileList::iterator  fIter;
 
-    if ( ! TransFile::ReadPath(path, files, _notags) ) {
+    if ( ! TransFile::ReadPath(path, files, false, _notags) ) {
         _errstr = "decodePath() failed to read files from path: " + path;
         return false;
     }
@@ -115,7 +120,7 @@ Decoder::decodePath ( TransFileList & wavs, const std::string & path,
         {
             std::cout << "Decode::decodePath() input file " << intf.getFileName()
                       << " is already a wav/pcm file." << std::endl;
-            wavs.push_back(TransFile(outfile, intf.type()));
+            wavs.push_back(intf);
         }
         else
         {
@@ -134,7 +139,7 @@ Decoder::decodePath ( TransFileList & wavs, const std::string & path,
             if ( _debug )
                 std::cout << "\noutfile: " << outfile << std::endl;
 
-            TransFile outtf(outfile, AUDIO_WAV);
+            TransFile outtf(outfile, this->raw() ? AUDIO_RAW : AUDIO_WAV);
 
             if ( this->decode(intf, outtf) ) {
                 wavs.push_back(outtf);
@@ -249,44 +254,57 @@ Decoder::getDecoderExec ( const TransFile & infile, const std::string & outfile 
     else if ( type == AUDIO_MP4 && this->ffmpeg() )
         type = AUDIO_AAC;
 
+    std::string  qin  = ShellQuote(infile.getFileName());
+    std::string  qout = ShellQuote(outfile);
+
     switch ( type )
     {
         case AUDIO_MP3:
             cmd = MP3_DECODER;
             if ( this->raw() )
                 cmd.append(MP3D_RAW);
-            cmd.append(MP3D_OPTS);
-            cmd.append("\"").append(outfile).append("\" ");
-            cmd.append("\"").append(infile.getFileName()).append("\"");
+            else
+                cmd.append(MP3D_OPTS);
+            cmd.append(qin).append(" ").append(qout);
             break;
         case AUDIO_MP4:
             cmd = MP4_DECODER;
-            cmd.append(MP4_IF);
-            cmd.append("\"").append(infile.getFileName()).append("\"");
-            cmd.append(MP4_OF);
-            cmd.append("\"").append(outfile).append("\"");
+            cmd.append(MP4_IF).append(qin);
+            cmd.append(MP4_OF).append(qout);
             break;
         case AUDIO_AAC:
             cmd = AAC_DECODER;
-            cmd.append(AAC_IF);
-            cmd.append("\"").append(infile.getFileName()).append("\" ");
-            cmd.append("\"").append(outfile).append("\"");
+            cmd.append(AAC_NOSTDIN);
+            cmd.append(this->clobber() ? AAC_FORCE : AAC_NOFORCE);
+            cmd.append(AAC_IF).append(qin);
+            if ( this->raw() )
+                cmd.append(AAC_RAW);
+            else
+                cmd.append(" ");
+            cmd.append(qout);
             break;
         case AUDIO_FLAC:
             cmd = FLAC_DECODER;
+            if ( this->clobber() )
+                cmd.append(FLACD_FORCE);
             if ( this->raw() )
                 cmd.append(FLACD_RAW);
-            cmd.append(FLACD_OPTS);
-            cmd.append("\"").append(outfile).append("\" ");
-            cmd.append("\"").append(infile.getFileName()).append("\"");
+            cmd.append(FLACD_OPTS).append(qout);
+            cmd.append(" ").append(qin);
+            break;
+        case AUDIO_OGG:
+            cmd = OGG_DECODER;
+            if ( this->raw() )
+                cmd.append(OGGD_RAW);
+            cmd.append(OGGD_OPTS).append(qout);
+            cmd.append(" ").append(qin);
             break;
         case AUDIO_SHN:
             cmd = SHN_DECODER;
             if ( this->raw() )
                 cmd.append(SHN_RAW);
             cmd.append(SHN_OPTS);
-            cmd.append("\"").append(infile.getFileName()).append("\" ");
-            cmd.append("\"").append(outfile).append("\" ");
+            cmd.append(qin).append(" ").append(qout);
             break;
         case AUDIO_UNK:
         case AUDIO_WAV:  // TODO: Allow WAV to RAW
@@ -310,7 +328,7 @@ Decoder::getOutputName ( const std::string & infile, const std::string & outpath
     int  indx;
 
     indx = StringUtils::LastIndexOf(infile, ".");
-    outf = infile.substr(0, indx);
+    outf = (indx >= 0) ? infile.substr(0, indx) : infile;
 
     if ( this->raw() )
         outf.append(".pcm");

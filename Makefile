@@ -16,11 +16,12 @@ INCLUDES= -Iinclude $(shell pkg-config --cflags taglib)
 LIBS=	  $(shell pkg-config --libs taglib)
 LFLAGS=   -L/usr/lib/x86_64-linux-gnu
 
-BIN=      transam transcheck bin/transam bin/transcheck
+BIN=      transam transcheck bin/transam bin/transcheck tests/transam_test
 OBJS=     src/TransFile.o src/Encoder.o src/Decoder.o src/transam_main.o
 TESTOBJ=  src/trans_check.o
+UNITOBJ=  tests/transam_test.o
 
-ALL_OBJS= $(OBJS) $(TESTOBJ)
+ALL_OBJS= $(OBJS) $(TESTOBJ) $(UNITOBJ)
 ALL_BINS= $(BIN)
 
 # -----------------------------
@@ -46,9 +47,17 @@ transcheck: $(TESTOBJ) src/TransFile.o
 	$(make-cxxbin-rule)
 	@echo
 
+tests/transam_test: $(UNITOBJ) src/TransFile.o src/Encoder.o src/Decoder.o
+	$(make-cxxbin-rule)
+	@echo
+
+test: transam tests/transam_test
+	./tests/transam_test
+	bash tests/test_cli.sh ./transam
+
 clean:
 	$(RM) $(ALL_OBJS) \
-	*.d *.D *.o src/*.d src/*.D src/*.bd src/*.o
+	*.d *.D *.o src/*.d src/*.D src/*.bd src/*.o tests/*.d tests/*.D tests/*.bd tests/*.o
 	@echo
 
 distclean: clean
@@ -63,5 +72,5 @@ ifdef TCAMAKE_PREFIX
 	@echo
 else
 	$(CP) transam bin/
-	$(CP) transcheck /bin/
+	$(CP) transcheck bin/
 endif

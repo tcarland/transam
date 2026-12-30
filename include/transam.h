@@ -58,48 +58,75 @@ typedef encoding_t enc_t;
 
 // Command and options for each encoding type
 // LAME is the preferred mp3 encoder/decoder
-static std::string  MP3_ENCODER  = "lame";
-static std::string  MP3_DECODER  = "lame";
-static std::string  MP3E_OPTS    = " -h -b ";
-static std::string  MP3D_OPTS    = " --decode ";
-static std::string  MP3D_RAW     = " --decode -t ";
+inline const std::string  MP3_ENCODER  = "lame";
+inline const std::string  MP3_DECODER  = "lame";
+inline const std::string  MP3E_OPTS    = " -h -b ";
+inline const std::string  MP3D_OPTS    = " --decode ";
+inline const std::string  MP3D_RAW     = " --decode -t ";
 
 // neroAacEnc does not support encoding raw pcm
-static std::string  MP4_ENCODER  = "neroAacEnc";
-static std::string  MP4_DECODER  = "neroAacDec";
-static std::string  MP4E_OPTS    = " -br ";
-static std::string  MP4_IF       = " -if ";
-static std::string  MP4_OF       = " -of ";
+inline const std::string  MP4_ENCODER  = "neroAacEnc";
+inline const std::string  MP4_DECODER  = "neroAacDec";
+inline const std::string  MP4E_OPTS    = " -br ";
+inline const std::string  MP4_IF       = " -if ";
+inline const std::string  MP4_OF       = " -of ";
 
 // consider switching to ffmpeg as libfaac improves.
 // ffmpeg [options] [[infile options] -i infile]... {[outfile options] outfile}...
-static std::string  AAC_ENCODER  = "ffmpeg";
-static std::string  AAC_DECODER  = "ffmpeg";
-static std::string  AAC_FDKOPTS  = " -c:a libfdk_aac "; // fraunhaufer lib
-static std::string  AAC_AACOPTS  = " -c:a aac ";
-static std::string  AAC_CBR      = "-b:a 128k ";
-static std::string  AAC_VBR      = "-vbr 5 ";
-static std::string  AAC_IF       = " -i ";
-static std::string  AAC_FORMAT   = "-f adts";  // AAC-LE
+inline const std::string  AAC_ENCODER  = "ffmpeg";
+inline const std::string  AAC_DECODER  = "ffmpeg";
+inline const std::string  AAC_NOSTDIN  = " -nostdin";
+inline const std::string  AAC_FORCE    = " -y";
+inline const std::string  AAC_NOFORCE  = " -n";
+inline const std::string  AAC_FDKOPTS  = " -c:a libfdk_aac "; // fraunhaufer lib
+inline const std::string  AAC_AACOPTS  = " -c:a aac ";
+inline const std::string  AAC_CBR      = "-b:a 128k ";
+inline const std::string  AAC_VBR      = "-vbr 5 ";
+inline const std::string  AAC_IF       = " -i ";
+inline const std::string  AAC_FORMAT   = "-f adts";  // AAC-LE
+inline const std::string  AAC_RAW      = " -f s16le ";
 
 // FLAC
-static std::string  FLAC_ENCODER = "flac";
-static std::string  FLAC_DECODER = "flac";
-static std::string  FLACD_OPTS   = " -d --output-name=";
-static std::string  FLACD_RAW    = " --force-raw-format";
-static std::string  FLACD_FORCE  = " -f";
-static std::string  FLACE_OPTS   = " -8 -V -f -o ";
-static std::string  FLACE_1648   = " --endian=little --sign=signed --channels=2 --bps=16 --sample-rate=48000";
-static std::string  FLACE_2496   = " --endian=little --sign=signed --channels=2 --bps=24 --sample-rate=96000";
+inline const std::string  FLAC_ENCODER = "flac";
+inline const std::string  FLAC_DECODER = "flac";
+inline const std::string  FLACD_OPTS   = " -d --output-name=";
+inline const std::string  FLACD_RAW    = " --force-raw-format --endian=little --sign=signed";
+inline const std::string  FLACD_FORCE  = " -f";
+inline const std::string  FLACE_OPTS   = " -8 -V -f -o ";
+inline const std::string  FLACE_1648   = " --endian=little --sign=signed --channels=2 --bps=16 --sample-rate=48000";
+inline const std::string  FLACE_2496   = " --endian=little --sign=signed --channels=2 --bps=24 --sample-rate=96000";
 
-static std::string  OGG_ENCODER  = "oggenc";
-static std::string  OGG_DECODER  = "oggdec";
-static std::string  OGGD_OPTS    = " --output=";
-static std::string  OGGD_RAW     = " --bits=16 --raw ";
+inline const std::string  OGG_ENCODER  = "oggenc";
+inline const std::string  OGG_DECODER  = "oggdec";
+inline const std::string  OGGE_OPTS    = " -b ";
+inline const std::string  OGGE_OUT     = " -o ";
+inline const std::string  OGGD_OPTS    = " --output=";
+inline const std::string  OGGD_RAW     = " --bits=16 --raw ";
 
-static std::string  SHN_DECODER  = "shorten";
-static std::string  SHN_OPTS     = " -x ";
-static std::string  SHN_RAW      = " -t s16";
+inline const std::string  SHN_DECODER  = "shorten";
+inline const std::string  SHN_OPTS     = " -x ";
+inline const std::string  SHN_RAW      = " -t s16";
+
+
+/** Safely single-quotes an argument for POSIX /bin/sh command execution.
+  * Prevents command injection via shell metacharacters ($, `, ", \, ;, etc.).
+ **/
+inline std::string
+ShellQuote ( const std::string & arg )
+{
+    std::string quoted = "'";
+
+    for ( char c : arg )
+    {
+        if ( c == '\'' )
+            quoted.append("'\\''");
+        else if ( c != '\0' )
+            quoted.push_back(c);
+    }
+
+    quoted.push_back('\'');
+    return quoted;
+}
 
 } // namespace
 

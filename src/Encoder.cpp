@@ -94,11 +94,20 @@ Encoder::encode ( TransFile & infile, TransFile & outfile )
     for ( sIter = lines.begin(); sIter != lines.end(); ++sIter )
         std::cout << " '" << *sIter << std::endl;
 
-    if ( ! this->notags() && infile.haveTags() ) {
-        outfile.setTags(infile.getTags());
-        outfile.saveTags();
+    int status = cmdbuf.close();
+    if ( status != 0 ) {
+        _errstr = "Encoder::encode() encoder command exited with non-zero status";
+        return false;
     }
-    cmdbuf.close();
+
+    if ( ! this->notags() && infile.haveTags() )
+    {
+        outfile.setTags(infile.getTags());
+        if ( ! outfile.saveTags() ) {
+            _errstr = "Encoder::encode() failed saving metadata tags to " + outfile.getFileName();
+            return false;
+        }
+    }
 
     return true;
 }
@@ -135,6 +144,8 @@ Encoder::encodeFiles ( TransFileList & infiles, TransFileList & outfiles,
             std::cout << " . ";
             if ( _debug )
                 std::cout << intf.getFileName() << " >> " << outfile << std::endl;
+
+            outfiles.push_back(outtf);
 
             if ( this->erase() && ! this->dryrun() ) {
                 ::unlink(intf.getFileName().c_str());
@@ -261,7 +272,7 @@ Encoder::GetOutputName ( const TransFile   & tf, encoding_t type,
     int         indx;
 
     indx = StringUtils::LastIndexOf(tf.getFileName(), ".");
-    outf = tf.getFileName().substr(0, indx);
+    outf = (indx >= 0) ? tf.getFileName().substr(0, indx) : tf.getFileName();
     ext  = Encoder::GetExtension(type);
     outf.append(ext);
 
@@ -321,41 +332,46 @@ Encoder::getEncoderExec ( const std::string & infile,
     else if ( type == AUDIO_AAC && ! this->ffmpeg() )
         type = AUDIO_MP4;
 
+    std::string  qin  = ShellQuote(infile);
+    std::string  qout = ShellQuote(outfile);
+
     switch ( type )
     {
         case AUDIO_MP3:
             cmd = MP3_ENCODER;
             cmd.append(MP3E_OPTS).append(br);
-            cmd.append(" \"").append(infile).append("\"");
-            cmd.append(" \"").append(outfile).append("\"");
+            cmd.append(" ").append(qin);
+            cmd.append(" ").append(qout);
             break;
         case AUDIO_MP4:  //nero aac encoder
             cmd = MP4_ENCODER;
             cmd.append(MP4E_OPTS).append(br);
-            cmd.append(MP4_IF);
-            cmd.append("\"").append(infile).append("\"");
-            cmd.append(MP4_OF);
-            cmd.append("\"").append(outfile).append("\"");
+            cmd.append(MP4_IF).append(qin);
+            cmd.append(MP4_OF).append(qout);
             break;
         case AUDIO_AAC:  //ffmpeg aac encoder
             cmd = AAC_ENCODER;
-            cmd.append(AAC_IF);
-            cmd.append("\"").append(infile).append("\"");
+            cmd.append(AAC_NOSTDIN);
+            cmd.append(this->clobber() ? AAC_FORCE : AAC_NOFORCE);
+            cmd.append(AAC_IF).append(qin);
             cmd.append(AAC_AACOPTS);
-            cmd.append(AAC_CBR);
-            cmd.append("\"").append(outfile).append("\"");
+            cmd.append("-b:a ").append(br).append("k ");
+            cmd.append(qout);
             break;
         case AUDIO_FLAC:
             cmd = FLAC_ENCODER;
             if ( this->bitrate() == 24 )
                 cmd.append(FLACE_2496);
-            else if (this->bitrate() == 16 )
+            else if ( this->bitrate() == 16 )
                 cmd.append(FLACE_1648);
             cmd.append(FLACE_OPTS);
-            cmd.append("\"").append(outfile).append("\" ");
-            cmd.append("\"").append(infile).append("\" ");
+            cmd.append(qout).append(" ").append(qin);
             break;
         case AUDIO_OGG:
+            cmd = OGG_ENCODER;
+            cmd.append(OGGE_OPTS).append(br);
+            cmd.append(OGGE_OUT).append(qout);
+            cmd.append(" ").append(qin);
             break;
         default:
             break;
