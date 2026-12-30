@@ -72,7 +72,7 @@ void usage()
         "Options: \n" <<
         "  -A | --apply-only     :  Apply tags to the infiles, no decoding.\n" <<
         "  -a | --anytags        :  Disable tag name checking when apply tag names. \n" << 
-        "  -b | --bitrate        :  Bitrate for encoding (default=384). For flac encoding.\n" << 
+        "  -b | --bitrate        :  Bitrate for encoding (default=256). For flac encoding.\n" << 
         "                           Using '16' or '24' (24/96khz) requires raw input (-r).\n" << 
         "  -d | --decode-only    :  Decode only to a .wav file (default is to encode).\n" << 
         "  -E | --no-erase       :  Do NOT erase source WAV files after decode/encode.\n" << 
@@ -120,12 +120,8 @@ encoding_t setEncodingType ( const std::string & typestr )
 
 int main ( int argc, char **argv )
 {
-    char  optChar;
-    char *outfile  = nullptr;
-    char *outpath  = nullptr;
-    char *type     = nullptr;
-    char *tagstr   = nullptr;
-    char *br       = nullptr;
+    int   optChar;
+    std::string inf, outf, outp, path, tags, typestr, brstr;
     bool  apply    = false;
     bool  verbose  = false;
     bool  dryrun   = false;
@@ -138,36 +134,37 @@ int main ( int argc, char **argv )
     bool  shtagfmt = false;
     bool  anytags  = false;
     bool  raw      = false;
-    bool  ffmpeg   = true; 
+    bool  ffmpeg   = true;
     int   optindx  = 0;
 
     uint16_t rate = TRANSAM_DEFAULT_BITRATE;
 
-    static struct option l_opts[] = { {"apply-only", no_argument, 0, 'A'},
-                                      {"anytags",    no_argument, 0, 'a'},
-                                      {"bitrate",    required_argument, 0, 'b'},
-                                      {"decode-only", no_argument, 0, 'd'},
-                                      {"no-erase",   no_argument, 0, 'E'},
-                                      {"no-ffmpeg",  no_argument, 0, 'F'},
-                                      {"dryrun",     no_argument, 0, 'n'},
-                                      {"help",       no_argument, 0, 'h'},
-                                      {"list",       no_argument, 0, 'l'},
-                                      {"infile",     required_argument, 0, 'i'},
-                                      {"outfile",    required_argument, 0, 'o'},
-                                      {"outpath",    required_argument, 0, 'P'},
-                                      {"type",       required_argument, 0, 't'},
-                                      {"tags",       required_argument, 0, 'T'},
-                                      {"raw",        no_argument, 0, 'r'},
-                                      {"renum",      no_argument, 0, 'R'},
-                                      {"skiptags",   no_argument, 0, 's'},
-                                      {"verbose",    no_argument, 0, 'v'},
-                                      {"version",    no_argument, 0, 'V'},
-                                      {"clobber",    no_argument, 0, 'W'},
-                                      {"yes",        no_argument, 0, 'y'},
+    static struct option l_opts[] = { {"apply-only",  no_argument,       0, 'A'},
+                                      {"anytags",     no_argument,       0, 'a'},
+                                      {"bitrate",     required_argument, 0, 'b'},
+                                      {"decode-only", no_argument,       0, 'd'},
+                                      {"no-erase",    no_argument,       0, 'E'},
+                                      {"no-ffmpeg",   no_argument,       0, 'F'},
+                                      {"dryrun",      no_argument,       0, 'n'},
+                                      {"help",        no_argument,       0, 'h'},
+                                      {"list",        no_argument,       0, 'l'},
+                                      {"listtags",    no_argument,       0, 'L'},
+                                      {"infile",      required_argument, 0, 'i'},
+                                      {"outfile",     required_argument, 0, 'o'},
+                                      {"outpath",     required_argument, 0, 'P'},
+                                      {"type",        required_argument, 0, 't'},
+                                      {"tags",        required_argument, 0, 'T'},
+                                      {"raw",         no_argument,       0, 'r'},
+                                      {"renum",       no_argument,       0, 'R'},
+                                      {"skiptags",    no_argument,       0, 'S'},
+                                      {"verbose",     no_argument,       0, 'v'},
+                                      {"version",     no_argument,       0, 'V'},
+                                      {"clobber",     no_argument,       0, 'W'},
+                                      {"yes",         no_argument,       0, 'y'},
                                       {0,0,0,0}
                                     };
 
-    while ( (optChar = ::getopt_long(argc, argv, "Aab:dEFhi:lLo:P:nrRst:T:vVWy", l_opts, &optindx)) != EOF )
+    while ( (optChar = ::getopt_long(argc, argv, "Aab:dEFhi:lLo:P:nrRSt:T:vVWy", l_opts, &optindx)) != EOF )
     {
         switch ( optChar ) {
             case 'A':
@@ -177,7 +174,7 @@ int main ( int argc, char **argv )
               anytags = true;
               break;
             case 'b':
-              br      = ::strdup(optarg);
+              brstr.assign(optarg);
               break;
             case 'd':
               decode  = true;
@@ -186,13 +183,14 @@ int main ( int argc, char **argv )
               noerase = true;
               break;
             case 'F':
-              ffmpeg = false;
+              ffmpeg  = false;
               break;
             case 'h':
               usage();
               break;
             case 'L':
               shtagfmt = true;
+              [[fallthrough]];
             case 'l':
               showtags = true;
               break;
@@ -200,11 +198,11 @@ int main ( int argc, char **argv )
               dryrun  = true;
               break;
             case 'o':
-              outfile = ::strdup(optarg);
+              outf.assign(optarg);
               break;
             case 'P':
             case 'p':
-              outpath = ::strdup(optarg);
+              outp.assign(optarg);
               break;
             case 'r':
               raw     = true;
@@ -212,14 +210,15 @@ int main ( int argc, char **argv )
             case 'R':
               apply   = true;
               renum   = true;
+              break;
             case 'S':
               notags  = true;
               break;
             case 't':
-              type    = ::strdup(optarg);
+              typestr.assign(optarg);
               break;
             case 'T':
-              tagstr  = ::strdup(optarg);
+              tags.assign(optarg);
               break;
             case 'v':
               verbose = true;
@@ -237,7 +236,6 @@ int main ( int argc, char **argv )
         }
     }
 
-    std::string inf, outf, outp, path, tags;
     encoding_t  enctype = AUDIO_UNK;
 
     if ( optind < argc )
@@ -245,16 +243,11 @@ int main ( int argc, char **argv )
     
     if ( path.empty() ) {
         if ( showtags ) {
-            path=".";
+            path = ".";
         } else {
             std::cout << "Error, filesystem path or file required";
             usage();
         }
-    }
-
-    if ( tagstr != nullptr ) {
-        tags.assign(tagstr);
-        ::free(tagstr);
     }
 
     if ( anytags )
@@ -281,22 +274,10 @@ int main ( int argc, char **argv )
         path = "";
     }
 
-    if ( outfile != nullptr ) {
-        outf.assign(outfile);
-        ::free(outfile);
-    }
-    if ( outpath != nullptr ) {
-        outp.assign(outpath);
-        ::free(outpath);
-    }
-    if ( type != nullptr ) {
-        enctype = setEncodingType(type);
-        ::free(type);
-    }
-    if ( br != nullptr ) {
-        rate = StringUtils::FromString<uint16_t>(br);
-        ::free(br);
-    }
+    if ( ! typestr.empty() )
+        enctype = setEncodingType(typestr);
+    if ( ! brstr.empty() )
+        rate = StringUtils::FromString<uint16_t>(brstr);
 
     // list only
     if ( showtags )
@@ -345,15 +326,16 @@ int main ( int argc, char **argv )
     decoder.ffmpeg(ffmpeg);
     decoder.raw(raw);
 
-    Encoder encoder(enctype, rate);
-    encoder.debug(verbose);
-    encoder.dryrun(dryrun);
-    encoder.clobber(clobber);
-    encoder.ffmpeg(ffmpeg);
-    encoder.erase(!noerase);
-
     if ( ! path.empty() )
     {
+        Encoder encoder(enctype, rate);
+        encoder.debug(verbose);
+        encoder.dryrun(dryrun);
+        encoder.notags(notags);
+        encoder.clobber(clobber);
+        encoder.ffmpeg(ffmpeg);
+        encoder.erase(!noerase);
+
         TransFileList  wavs, outfiles;
         TransFileList::iterator fIter;
 
@@ -390,26 +372,39 @@ int main ( int argc, char **argv )
         if ( intf.type() == AUDIO_RAW )
             decoder.raw(true);
 
-        wav  = TransFile(decoder.getOutputName(inf), intf.type());
+        if ( intf.type() <= AUDIO_WAV )
+            wav = intf;
+        else
+            wav = TransFile(decoder.getOutputName(inf, outp), decoder.raw() ? AUDIO_RAW : AUDIO_WAV);
 
-        intf.readTags();
+        if ( ! notags )
+            intf.readTags();
 
-        if ( outf.empty() ) {
-            if ( enctype == AUDIO_UNK ) {
-                std::cout << "Error: Encoding type is required. Output file is not defined."
-                          << std::endl;
-                return -1;
+        if ( ! decode )
+        {
+            if ( outf.empty() ) {
+                if ( enctype == AUDIO_UNK ) {
+                    std::cout << "Error: Encoding type is required. Output file is not defined."
+                              << std::endl;
+                    return -1;
+                }
+                outf = Encoder::GetOutputName(wav, enctype, outp);
             }
-            outf = Encoder::GetOutputName(wav, enctype);
-        }
 
-        if ( enctype == AUDIO_UNK ) {
-            int indx = StringUtils::LastIndexOf(outf, ".");
-            std::string ext = outf.substr(indx+1);
-            enctype = setEncodingType(ext);
-        }
+            if ( enctype == AUDIO_UNK ) {
+                int indx = StringUtils::LastIndexOf(outf, ".");
+                if ( indx >= 0 ) {
+                    std::string ext = outf.substr(indx + 1);
+                    enctype = setEncodingType(ext);
+                }
+            }
 
-        outtf = TransFile(outf, enctype);
+            outtf = TransFile(outf, enctype);
+        }
+        else if ( ! outf.empty() )
+        {
+            wav = TransFile(outf, decoder.raw() ? AUDIO_RAW : AUDIO_WAV);
+        }
 
         if ( intf.type() <= AUDIO_WAV ) {
             std::cout << "Input file is already raw pcm/wav." << std::endl;
@@ -419,10 +414,21 @@ int main ( int argc, char **argv )
         }
 
         if ( ! decode ) {
+            Encoder encoder(enctype, rate);
+            encoder.debug(verbose);
+            encoder.dryrun(dryrun);
+            encoder.notags(notags);
+            encoder.clobber(clobber);
+            encoder.ffmpeg(ffmpeg);
+            encoder.erase(!noerase);
+
             if ( ! encoder.encode(wav, outtf) ) {
                 std::cout << "Error encoding files: " + encoder.getErrorStr() << std::endl;
                 return -1;
             }
+            if ( encoder.erase() && ! encoder.dryrun() && intf.type() > AUDIO_WAV )
+                ::unlink(wav.getFileName().c_str());
+
             if ( ! tags.empty() && ! TransFile::SetTags(tags, outtf.getFileName()) )
                 return -1;
         }

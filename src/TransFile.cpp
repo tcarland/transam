@@ -22,6 +22,8 @@
 
 #include <sys/stat.h>
 #include <dirent.h>
+#include <algorithm>
+#include <cctype>
 #include <iostream>
 #include <iomanip>
 
@@ -98,7 +100,7 @@ TransFile::saveTags()
 {
     TagLib::FileRef f(_fileName.c_str());
 
-    if ( f.isNull() )
+    if ( f.isNull() || f.tag() == nullptr )
         return false;
 
     if ( ! f.tag()->setProperties(_pmap).isEmpty() )
@@ -158,7 +160,7 @@ TransFile::getTag ( const std::string & key )
 
     tIter = _pmap.find(key);
 
-    if ( tIter != _pmap.end() )
+    if ( tIter != _pmap.end() && ! tIter->second.isEmpty() )
         val = tIter->second.front().to8Bit();
 
     return val;
@@ -184,14 +186,14 @@ TransFile::printTags ( bool usetagfmt ) const
         return;
 
     tIter = _pmap.find("ARTIST");
-    if ( tIter != _pmap.end() ) {
+    if ( tIter != _pmap.end() && ! tIter->second.isEmpty() ) {
         if ( usetagfmt ) 
             std::cout << "ARTIST:";
         std::cout << tIter->second.front().to8Bit();
     }
 
     tIter = _pmap.find("ALBUM");
-    if ( tIter != _pmap.end() ) {
+    if ( tIter != _pmap.end() && ! tIter->second.isEmpty() ) {
         if ( usetagfmt )
             std::cout << "|ALBUM:";
         else
@@ -200,25 +202,25 @@ TransFile::printTags ( bool usetagfmt ) const
     }
 
     tIter = _pmap.find("DISCNUMBER");
-    if ( tIter != _pmap.end() ) {
-        if ( usetagfmt)
+    if ( tIter != _pmap.end() && ! tIter->second.isEmpty() ) {
+        if ( usetagfmt )
             std::cout << "|DISCNUMBER:";
         else 
             std::cout << " - d";
         std::cout << tIter->second.front().to8Bit();
     }
 
-    tIter = _pmap.find ("GENRE");
-    if ( tIter != _pmap.end() ) {
+    tIter = _pmap.find("GENRE");
+    if ( tIter != _pmap.end() && ! tIter->second.isEmpty() ) {
         if ( usetagfmt )
-            std::cout <<"|GENRE:";
+            std::cout << "|GENRE:";
         else
             std::cout << " - ";
         std::cout << tIter->second.front().to8Bit();
     }
 
     tIter = _pmap.find("TRACKNUMBER");
-    if ( tIter != _pmap.end() ) {
+    if ( tIter != _pmap.end() && ! tIter->second.isEmpty() ) {
         if ( usetagfmt )
             std::cout << "|TRACKNUMBER:";
         else
@@ -227,7 +229,7 @@ TransFile::printTags ( bool usetagfmt ) const
     }
 
     tIter = _pmap.find("TITLE");
-    if ( tIter != _pmap.end() ) {
+    if ( tIter != _pmap.end() && ! tIter->second.isEmpty() ) {
         if ( usetagfmt )
             std::cout << "|TITLE:";
         else
@@ -270,7 +272,7 @@ TransFile::readTags()
 {
     TagLib::FileRef f(_fileName.c_str());
 
-    if ( f.isNull() )
+    if ( f.isNull() || f.tag() == nullptr )
         return false;
 
     _pmap = f.tag()->properties();
@@ -362,7 +364,9 @@ TransFile::GetEncoding ( const std::string & name )
     if ( indx <= 0 )
         return AUDIO_UNK;
 
-    ext = name.substr(indx+1);
+    ext = name.substr(indx + 1);
+    std::transform(ext.begin(), ext.end(), ext.begin(),
+                   []( unsigned char c ) { return static_cast<char>(std::tolower(c)); });
 
     if ( ext.compare("wav") == 0 )
         return AUDIO_WAV;
@@ -559,7 +563,7 @@ TransFile::SetTrackNo ( const std::string & path, bool ask )
         ++trackno;
     }
 
-    TransFile::ListTags(path, AUDIO_UNK);
+    TransFile::ListTags(path, false);
 
     return true;
 }
