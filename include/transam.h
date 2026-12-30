@@ -34,7 +34,7 @@
 
 namespace transam {
 
-#define TRANSAM_VERSION  "v26.12.30"
+#define TRANSAM_VERSION  "v26.12.31"
 #define TRANSAM_LICENSE  "Copyright (c)2010-2026 Timothy C. Arland <tcarland@gmail.com>"
 
 #define TRANSAM_DEFAULT_BITRATE 256

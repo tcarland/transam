@@ -75,7 +75,21 @@ test -s "$TMPDIR_TEST/dir_out/02.wav"
 RENUM_OUT=$("$TRANSAM" -L "$TMPDIR_TEST/dir_in/02.flac")
 echo "$RENUM_OUT" | grep -q "TRACKNUMBER:2"
 
-# 8. Valgrind memory leak check (if valgrind is installed)
+# 8. Test bin/transetTagByName.sh (spaces in filenames + -S without artist/album state leak)
+mkdir -p "$TMPDIR_TEST/tagbyname"
+cp "$TMPDIR_TEST/track01.flac" "$TMPDIR_TEST/tagbyname/BandOne-AlbumOne-t01-First Song.flac"
+cp "$TMPDIR_TEST/track01.flac" "$TMPDIR_TEST/tagbyname/BandTwo-AlbumTwo-t02-SecondSong.flac"
+PATH="$(pwd):$PATH" bash bin/transetTagByName.sh -S -y "$TMPDIR_TEST/tagbyname"
+TBN1=$("$TRANSAM" -L "$TMPDIR_TEST/tagbyname/BandOne-AlbumOne-t01-First Song.flac")
+TBN2=$("$TRANSAM" -L "$TMPDIR_TEST/tagbyname/BandTwo-AlbumTwo-t02-SecondSong.flac")
+echo "$TBN1" | grep -q "ARTIST:Band One"
+echo "$TBN1" | grep -q "ALBUM:Album One"
+echo "$TBN1" | grep -q "TITLE:First Song"
+echo "$TBN2" | grep -q "ARTIST:Band Two"
+echo "$TBN2" | grep -q "ALBUM:Album Two"
+echo "$TBN2" | grep -q "TITLE:Second Song"
+
+# 9. Valgrind memory leak check (if valgrind is installed)
 if command -v valgrind >/dev/null 2>&1; then
     echo "Running Valgrind memory leak check..."
     valgrind --leak-check=full --error-exitcode=42 \
