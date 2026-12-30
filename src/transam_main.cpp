@@ -263,13 +263,15 @@ int main ( int argc, char **argv )
     if ( apply ) 
     {
         if ( ! tags.empty() ) {
-            TransFile::SetTags(tags, path);
+            if ( ! TransFile::SetTags(tags, path) )
+                return -1;
         }
         if ( renum ) {
             bool ask = true;
             if ( clobber )
                 ask = false;
-            TransFile::SetTrackNo(path, ask);
+            if ( ! TransFile::SetTrackNo(path, ask) )
+                return -1;
         }
         return 0;
     }
@@ -369,7 +371,8 @@ int main ( int argc, char **argv )
             if ( ! tags.empty() ) {
                 if ( outp.empty() )
                     outp.assign(".");
-                TransFile::SetTags(tags, outp);
+                if ( ! TransFile::SetTags(tags, outp) )
+                    return -1;
             }
         }
     }
@@ -420,8 +423,8 @@ int main ( int argc, char **argv )
                 std::cout << "Error encoding files: " + encoder.getErrorStr() << std::endl;
                 return -1;
             }
-            if ( ! tags.empty() )
-                TransFile::SetTags(tags, outtf.getFileName());
+            if ( ! tags.empty() && ! TransFile::SetTags(tags, outtf.getFileName()) )
+                return -1;
         }
     }
 
