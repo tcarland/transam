@@ -101,10 +101,9 @@ TransFile::saveTags()
     if ( f.isNull() )
         return false;
 
-    f.tag()->setProperties(_pmap);
-    f.save();
-
-    return true;
+    if ( ! f.tag()->setProperties(_pmap).isEmpty() )
+        return false;
+    return f.save();
 }
 
 //-------------------------------------------------------------------------
@@ -133,7 +132,9 @@ TransFile::setTags ( const TagMap & map )
 bool
 TransFile::setTag ( const std::string & key, const std::string & val )
 {
-    std::string tag;
+    if ( key.empty() )
+        return false;
+    std::string tag = key;
     TagNameMap::iterator tIter = TagIndex.find(key);
 
     if ( ! TransFile::_AnyTags ) {
@@ -311,8 +312,9 @@ TransFile::ReadPath ( const std::string & path, TransFileList & files, bool recu
         type = (encoding_t) TransFile::GetEncoding(name);
         name = path + "/" + name;
 
-        if ( ::stat(name.c_str(), &fsb) < 0 ) {
+        if ( ::lstat(name.c_str(), &fsb) < 0 ) {
             std::cout << "stat failed for " << name << std::endl;
+            ::closedir(dirp);
             return false;
         }
 
@@ -322,14 +324,19 @@ TransFile::ReadPath ( const std::string & path, TransFileList & files, bool recu
         if ( S_ISDIR(fsb.st_mode) ) {
             if ( ! recursive )
                 continue;
-            if ( ! TransFile::ReadPath(name, files, recursive, notag) )
+            if ( ! TransFile::ReadPath(name, files, recursive, notag) ) {
+                ::closedir(dirp);
                 return false;
+            }
+            continue;
         }
 
         if ( type == AUDIO_UNK )
             continue;
 
-        file = TransFile(name, type);
+        file = TransFile();
+        file._fileName = name;
+        file._type = type;
 
         if ( ! notag )
             file.readTags();
@@ -436,8 +443,10 @@ TransFile::SetTags ( const std::string & tags, const std::string & target, bool 
     else if ( FileUtils::IsReadable(target) )
     {
         TransFile ta(target, TransFile::GetEncoding(target));
-        ta.readTags();
         files.push_back(ta);
+    }
+    else {
+        return false;
     }
 
     TransFileList::iterator fIter;
@@ -454,9 +463,11 @@ TransFile::SetTags ( const std::string & tags, const std::string & target, bool 
         else
             std::cout << "       <none>" << std::endl;
 
-        res = TransFile::SetTag(tf, taglist);
-
-        if ( res ) {
+        if ( ! TransFile::SetTag(tf, taglist) ) {
+            res = false;
+            std::cout << "  SetTag Failed" << std::endl;
+        }
+        else {
             std::cout << "  Updated Tag: ";
             if (  tf.hasTags() )
                 tf.printTags();
@@ -498,9 +509,7 @@ TransFile::SetTag ( TransFile & tf, StringList & taglist )
         }
     }
 
-    tf.saveTags();
-
-    return true;
+    return tf.saveTags();
 }
 
 //-------------------------------------------------------------------------
@@ -545,8 +554,8 @@ TransFile::SetTrackNo ( const std::string & path, bool ask )
     for ( fIter = files.begin(); fIter != files.end(); ++fIter )
     {
         TransFile & tf = (TransFile&) *fIter;
-        tf.setTag("TRACKNUMBER", StringUtils::ToString(trackno));
-        tf.saveTags();
+        if ( ! tf.setTag("TRACKNUMBER", StringUtils::ToString(trackno)) || ! tf.saveTags() )
+            return false;
         ++trackno;
     }
 
